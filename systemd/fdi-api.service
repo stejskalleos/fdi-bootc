@@ -1,0 +1,37 @@
+[Unit]
+Description=Foreman Discovery Image Reboot API
+Documentation=https://github.com/theforeman/foreman-discovery-image
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/gunicorn \
+    --bind 0.0.0.0:${FDI_API_PORT:-8080} \
+    --workers 1 \
+    --timeout 30 \
+    --access-logfile - \
+    --error-logfile - \
+    fdi_api.server:create_app()
+WorkingDirectory=/opt/fdi/src
+Restart=on-failure
+RestartSec=5
+
+# Environment configuration
+Environment=PYTHONPATH=/opt/fdi/src
+EnvironmentFile=-/opt/fdi/config/fdi.conf
+EnvironmentFile=-/etc/fdi/fdi.conf
+
+# Run as root to allow system reboot
+User=root
+Group=root
+
+# Security hardening
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run /var/log
+NoNewPrivileges=false
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

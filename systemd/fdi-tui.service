@@ -1,0 +1,32 @@
+[Unit]
+Description=Foreman Discovery Image TUI
+Documentation=https://github.com/theforeman/foreman-discovery-image
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/fdi/src/fdi_tui/app.py
+Restart=on-failure
+RestartSec=5
+
+# Run on the main console TTY
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+
+# Environment configuration
+EnvironmentFile=-/opt/fdi/config/fdi.conf
+EnvironmentFile=-/etc/fdi/fdi.conf
+
+# Security hardening (relaxed for system configuration tasks)
+ProtectSystem=false
+ProtectHome=false
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

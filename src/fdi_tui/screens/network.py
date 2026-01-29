@@ -1,112 +1,17 @@
-"""Network configuration screen for FDI TUI."""
-
 import subprocess
+import ipaddress
 from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Static, Input, Label, Header, Footer, RadioButton, RadioSet
 from textual.containers import Vertical, Horizontal, Center
-from textual.validation import Validator, ValidationResult
-import ipaddress
+
+from fdi_tui.lib.bindings import ScreenBindingsMixin, COMMON_BINDINGS
+from fdi_tui.lib.network import IPValidator, NetmaskValidator
 
 
-class IPValidator(Validator):
-    """Validate IPv4 address format."""
-
-    def validate(self, value: str) -> ValidationResult:
-        if not value:
-            return self.success()  # Allow empty for optional fields
-        try:
-            ipaddress.IPv4Address(value)
-            return self.success()
-        except ValueError:
-            return self.failure("Invalid IP address format")
-
-
-class NetmaskValidator(Validator):
-    """Validate netmask (CIDR or dotted decimal)."""
-
-    def validate(self, value: str) -> ValidationResult:
-        if not value:
-            return self.success()
-        # Try CIDR notation (e.g., /24 or just 24)
-        cidr_value = value.lstrip("/")
-        try:
-            cidr = int(cidr_value)
-            if 0 <= cidr <= 32:
-                return self.success()
-        except ValueError:
-            pass
-        # Try dotted decimal notation
-        try:
-            ipaddress.IPv4Address(value)
-            return self.success()
-        except ValueError:
-            return self.failure("Invalid netmask format (use /24 or 255.255.255.0)")
-
-
-class NetworkScreen(Screen):
-    """Network configuration screen."""
-
-    BINDINGS = [
-        ("escape", "go_back", "Back"),
-    ]
-
-    CSS = """
-    NetworkScreen {
-        align: center middle;
-    }
-
-    #form-container {
-        width: 60;
-        height: auto;
-        padding: 2;
-        border: solid $primary;
-    }
-
-    #title {
-        text-align: center;
-        text-style: bold;
-        color: $accent;
-        padding: 1;
-    }
-
-    .field-label {
-        margin-top: 1;
-    }
-
-    Input {
-        margin-bottom: 1;
-    }
-
-    Input.-invalid {
-        border: tall $error;
-    }
-
-    Input.-valid {
-        border: tall $success 60%;
-    }
-
-    #button-row {
-        margin-top: 2;
-        align: center middle;
-    }
-
-    #button-row Button {
-        margin: 0 1;
-    }
-
-    #manual-config {
-        display: none;
-    }
-
-    #manual-config.visible {
-        display: block;
-    }
-
-    RadioSet {
-        margin: 1 0;
-    }
-    """
+class NetworkScreen(ScreenBindingsMixin, Screen):
+    BINDINGS = COMMON_BINDINGS
+    CSS_PATH = "styles.css"
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -276,6 +181,3 @@ class NetworkScreen(Screen):
             check=True
         )
 
-    def action_go_back(self) -> None:
-        """Go back to main menu."""
-        self.app.pop_screen()

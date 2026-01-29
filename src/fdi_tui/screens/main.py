@@ -1,55 +1,22 @@
-"""Main menu screen for FDI TUI."""
-
+import os
 from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Static, Header, Footer
 from textual.containers import Vertical, Center
+from textual.binding import Binding
+from fdi_tui.lib.bindings import ScreenBindingsMixin, QUIT_BINDING
 
-
-class MainScreen(Screen):
-    """Main menu screen with navigation options."""
-
+class MainScreen(ScreenBindingsMixin, Screen):
     BINDINGS = [
-        ("d", "discovery", "Discovery"),
-        ("n", "network", "Network"),
-        ("s", "ssh", "SSH"),
-        ("r", "reboot", "Reboot"),
-        ("q", "quit", "Quit"),
+        Binding("d", "discovery", "Discovery"),
+        Binding("n", "network", "Network"),
+        Binding("s", "ssh", "SSH"),
+        Binding("r", "reboot", "Reboot"),
+        *QUIT_BINDING,
     ]
-
-    CSS = """
-    MainScreen {
-        align: center middle;
-    }
-
-    #title {
-        text-align: center;
-        text-style: bold;
-        color: $accent;
-        padding: 1;
-    }
-
-    #subtitle {
-        text-align: center;
-        color: $text-muted;
-        padding-bottom: 2;
-    }
-
-    .menu-button {
-        width: 100%;
-        margin: 1;
-    }
-
-    #menu-container {
-        width: 50;
-        height: auto;
-        padding: 2;
-        border: solid $primary;
-    }
-    """
+    CSS_PATH = "styles.css"
 
     def compose(self) -> ComposeResult:
-        yield Header()
         with Center():
             with Vertical(id="menu-container"):
                 yield Static("Foreman Discovery Image", id="title")
@@ -58,7 +25,14 @@ class MainScreen(Screen):
                 yield Button("Network Configuration", id="btn-network", classes="menu-button")
                 yield Button("SSH Settings", id="btn-ssh", classes="menu-button")
                 yield Button("Reboot System", id="btn-reboot", classes="menu-button", variant="error")
+                yield Static(self.debug(), id="debug")
         yield Footer()
+
+    def debug(self) -> str:
+        foreman_url = os.environ.get("FDI_FOREMAN_URL", "N/A")
+        ssh_enabled = os.environ.get("FDI_SSH_ENABLED", "N/A")
+        network_mode = os.environ.get("FDI_NETWORK_MODE", "dhcp")
+        return f"Foreman URL: {foreman_url}\nSSH Enabled: {ssh_enabled}\nNetwork Mode: {network_mode}"
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Handle button press events."""
@@ -89,7 +63,3 @@ class MainScreen(Screen):
         import subprocess
         self.notify("Rebooting system...", severity="warning")
         subprocess.run(["systemctl", "reboot"], check=False)
-
-    def action_quit(self) -> None:
-        """Quit the application."""
-        self.app.exit()

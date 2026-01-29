@@ -1,31 +1,18 @@
 #!/usr/bin/env python3
-"""Foreman Discovery Image TUI Application."""
-
-import os
 import sys
+import os
+
+# Allow running directly (python app.py) or as a module (python -m fdi_tui.app)
+if __name__ == "__main__" and __package__ is None:
+    # Add the parent of fdi_tui to sys.path so absolute imports work
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from textual.app import App
-from textual.binding import Binding
-
-from screens import MainScreen, NetworkScreen, DiscoveryScreen, SSHScreen
-
+from fdi_tui.screens import MainScreen, NetworkScreen, DiscoveryScreen, SSHScreen
 
 class FDIApp(App):
-    """Foreman Discovery Image TUI Application."""
-
     TITLE = "Foreman Discovery Image"
     SUB_TITLE = "Bootc Edition"
-
-    CSS = """
-    Screen {
-        background: $surface;
-    }
-    """
-
-    BINDINGS = [
-        Binding("ctrl+c", "quit", "Quit", show=False),
-        Binding("ctrl+q", "quit", "Quit", show=False),
-    ]
 
     SCREENS = {
         "main": MainScreen,
@@ -35,16 +22,10 @@ class FDIApp(App):
     }
 
     def on_mount(self) -> None:
-        """Called when the app is mounted."""
         self.push_screen("main")
 
 
 def main() -> None:
-    """Main entry point."""
-    # Suppress SSL warnings for self-signed certificates
-    import urllib3
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-
     app = FDIApp()
     app.run()
 

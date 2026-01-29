@@ -1,0 +1,5 @@
+**/__pycache__/**
+/output/*.json
+/output/**/*.qcow2
+/output/**/*.iso
+/.tmp/**

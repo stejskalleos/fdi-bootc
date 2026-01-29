@@ -1,0 +1,27 @@
+#[[customizations.kernel.append]]
+# Ensure the TUI shows up on the main console and serial for remote management
+#args = ["console=tty1", "console=ttyS0,115200n8"]
+
+[customizations.kernel]
+name = "kernel-debug"
+append = "nosmt=force console=tty1"
+
+[customizations.installer.kickstart]
+contents = """
+cmdline
+zerombr
+clearpart --all --initlabel --disklabel=gpt
+autopart --noswap --type=plain --fstype=xfs
+network --bootproto=dhcp --device=link --activate --onboot=on
+lang en_US.UTF-8
+keyboard us
+timezone UTC
+rootpw --allow-ssh --plaintext changeme
+services --enabled=NetworkManager,sshd
+reboot
+"""
+
+[customizations.iso]
+volume_id = "fdi-bootc"
+application_id = "Foreman Discovery Image Bootc"
+publisher = "The Foreman Project"

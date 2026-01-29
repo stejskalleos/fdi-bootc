@@ -1,80 +1,14 @@
-"""SSH configuration screen for FDI TUI."""
-
 import subprocess
 from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Static, Input, Label, Header, Footer, Checkbox
 from textual.containers import Vertical, Horizontal, Center
 
+from fdi_tui.lib.bindings import ScreenBindingsMixin, COMMON_BINDINGS
 
-class SSHScreen(Screen):
-    """SSH configuration screen."""
-
-    BINDINGS = [
-        ("escape", "go_back", "Back"),
-    ]
-
-    CSS = """
-    SSHScreen {
-        align: center middle;
-    }
-
-    #form-container {
-        width: 60;
-        height: auto;
-        padding: 2;
-        border: solid $primary;
-    }
-
-    #title {
-        text-align: center;
-        text-style: bold;
-        color: $accent;
-        padding: 1;
-    }
-
-    .field-label {
-        margin-top: 1;
-    }
-
-    Input {
-        margin-bottom: 1;
-    }
-
-    #status {
-        text-align: center;
-        padding: 1;
-        margin-top: 1;
-    }
-
-    #status.success {
-        color: $success;
-    }
-
-    #status.error {
-        color: $error;
-    }
-
-    #button-row {
-        margin-top: 2;
-        align: center middle;
-    }
-
-    #button-row Button {
-        margin: 0 1;
-    }
-
-    #ssh-info {
-        text-align: center;
-        color: $text-muted;
-        padding: 1;
-        margin-top: 1;
-    }
-
-    Checkbox {
-        margin: 1 0;
-    }
-    """
+class SSHScreen(ScreenBindingsMixin, Screen):
+    BINDINGS = COMMON_BINDINGS
+    CSS_PATH = "styles.css"
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -138,13 +72,11 @@ class SSHScreen(Screen):
         password_confirm = self.query_one("#password-confirm", Input).value
         ssh_enabled = self.query_one("#ssh-enabled", Checkbox).value
 
-        # Validate passwords match
         if password and password != password_confirm:
             self._set_status("Passwords do not match", "error")
             return
 
         try:
-            # Enable/disable SSH service
             if ssh_enabled:
                 subprocess.run(["systemctl", "enable", "sshd"], check=True)
                 subprocess.run(["systemctl", "start", "sshd"], check=True)
@@ -152,7 +84,6 @@ class SSHScreen(Screen):
                 subprocess.run(["systemctl", "stop", "sshd"], check=True)
                 subprocess.run(["systemctl", "disable", "sshd"], check=True)
 
-            # Set root password if provided
             if password:
                 process = subprocess.Popen(
                     ["chpasswd"],
@@ -169,7 +100,6 @@ class SSHScreen(Screen):
             self._set_status(status_msg, "success")
             self.notify("SSH configuration applied", severity="information")
 
-            # Clear password fields
             self.query_one("#password", Input).value = ""
             self.query_one("#password-confirm", Input).value = ""
 
@@ -185,6 +115,3 @@ class SSHScreen(Screen):
         status.remove_class("success", "error")
         status.add_class(status_type)
 
-    def action_go_back(self) -> None:
-        """Go back to main menu."""
-        self.app.pop_screen()

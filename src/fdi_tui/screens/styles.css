@@ -1,0 +1,86 @@
+MainScreen SSHScreen NetworkScreen DiscoveryScreen {
+  align: center middle;
+}
+
+#title {
+  text-align: center;
+  text-style: bold;
+  color: $accent;
+  padding: 0;
+}
+
+#subtitle {
+  text-align: center;
+  color: $text-muted;
+  padding-bottom: 2;
+}
+
+/* MainScreen CSS */
+
+.menu-button {
+  width: 100%;
+  margin: 1;
+}
+
+#menu-container {
+  width: 60;
+  height: auto;
+  padding: 2;
+  border: solid $primary;
+}
+
+#form-container {
+  width: 60;
+  height: auto;
+  padding: 2;
+  border: solid $primary;
+}
+
+#debug {
+  width: 100%;
+  color: $text-muted;
+  padding: 1;
+  margin-top: 1;
+}
+
+.field-label {
+  margin-top: 1;
+}
+
+Input {
+  margin-bottom: 1;
+}
+
+#status {
+  text-align: center;
+  padding: 1;
+  margin-top: 1;
+}
+
+#status.success {
+  color: $success;
+}
+
+#status.error {
+  color: $error;
+}
+
+#button-row {
+  margin-top: 2;
+  align: center middle;
+}
+
+#button-row Button {
+  margin: 0 1;
+}
+
+#ssh-info {
+  text-align: center;
+  color: $text-muted;
+  padding: 1;
+  margin-top: 1;
+}
+
+Checkbox {
+  margin: 1 0;
+}

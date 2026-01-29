@@ -1,5 +1,3 @@
-"""Discovery screen for FDI TUI."""
-
 import os
 import requests
 from textual.app import ComposeResult
@@ -8,78 +6,13 @@ from textual.widgets import Button, Static, Input, Label, Header, Footer, Loadin
 from textual.containers import Vertical, Horizontal, Center
 from textual.worker import Worker, WorkerState
 
+from fdi_tui.lib.bindings import ScreenBindingsMixin, COMMON_BINDINGS
 
-class DiscoveryScreen(Screen):
-    """Discovery configuration and submission screen."""
 
-    BINDINGS = [
-        ("escape", "go_back", "Back"),
-    ]
+class DiscoveryScreen(ScreenBindingsMixin, Screen):
+    BINDINGS = COMMON_BINDINGS
 
-    CSS = """
-    DiscoveryScreen {
-        align: center middle;
-    }
-
-    #form-container {
-        width: 70;
-        height: auto;
-        padding: 2;
-        border: solid $primary;
-    }
-
-    #title {
-        text-align: center;
-        text-style: bold;
-        color: $accent;
-        padding: 1;
-    }
-
-    .field-label {
-        margin-top: 1;
-    }
-
-    Input {
-        margin-bottom: 1;
-    }
-
-    #status {
-        text-align: center;
-        padding: 1;
-        margin-top: 1;
-    }
-
-    #status.success {
-        color: $success;
-    }
-
-    #status.error {
-        color: $error;
-    }
-
-    #status.info {
-        color: $accent;
-    }
-
-    #button-row {
-        margin-top: 2;
-        align: center middle;
-    }
-
-    #button-row Button {
-        margin: 0 1;
-    }
-
-    #server-type {
-        text-align: center;
-        color: $text-muted;
-        padding: 1;
-    }
-
-    LoadingIndicator {
-        height: 3;
-    }
-    """
+    CSS_PATH = "styles.css"
 
     def __init__(self) -> None:
         super().__init__()
@@ -124,14 +57,20 @@ class DiscoveryScreen(Screen):
 
     def detect_server(self) -> None:
         """Detect server type (Foreman or Smart Proxy)."""
-        url = self.query_one("#foreman-url", Input).value.strip().rstrip("/")
-        if not url:
-            self._set_status("Please enter a URL", "error")
-            return
+        try:
+            url = self.query_one("#foreman-url", Input).value.strip().rstrip("/")
+            if not url:
+                self._set_status("Please enter a URL", "error")
+                self.notify("Please enter a URL first", severity="warning")
+                return
 
-        self._set_status("Detecting server type...", "info")
-        self.query_one("#loading", LoadingIndicator).display = True
-        self.run_worker(self._detect_server_worker(url), name="detect_server")
+            self._set_status("Detecting server type...", "info")
+            self.query_one("#loading", LoadingIndicator).display = True
+            self.run_worker(self._detect_server_worker(url), name="detect_server", exit_on_error=False)
+        except Exception as e:
+            self._set_status(f"Failed to detect server: {e}", "error")
+            self.notify(f"Failed to detect server: {e}", severity="error")
+            self.query_one("#loading", LoadingIndicator).display = False
 
     async def _detect_server_worker(self, url: str) -> tuple[str, str]:
         """Worker to detect server type."""
@@ -145,7 +84,7 @@ class DiscoveryScreen(Screen):
         # Try Foreman API first - check /api/v2/status
         try:
             response = requests.get(
-                f"{url}/api/v2/status",
+                f"{url}/status",
                 headers={"Accept": "application/json"},
                 timeout=5,
                 verify=False
@@ -158,7 +97,7 @@ class DiscoveryScreen(Screen):
         # Try Smart Proxy - check /version
         try:
             response = requests.get(
-                f"{url}/version",
+                f"{url}/features",
                 headers={"Accept": "application/json"},
                 timeout=5,
                 verify=False
@@ -181,14 +120,25 @@ class DiscoveryScreen(Screen):
                 self.query_one("#server-type", Static).update(f"Detected: {server_type_display}")
                 self._set_status("Server detected successfully", "success")
             elif event.state == WorkerState.ERROR:
-                self._set_status(f"Detection failed: {event.worker.error}", "error")
+                error_msg = str(event.worker.error)
+                self._set_status(f"Detection failed: {error_msg}", "error")
+                self.notify(f"Detection failed: {error_msg}", severity="error")
 
         elif event.worker.name == "submit_facts":
             if event.state == WorkerState.SUCCESS:
-                self._set_status("Facts submitted successfully!", "success")
-                self.notify("Discovery completed successfully!", severity="information")
+                result = event.worker.result
+                if result["success"]:
+                    self._set_status("Facts submitted successfully!", "success")
+                    self.notify("Discovery completed successfully!", severity="information")
+                else:
+                    # Parse error message from response
+                    error_msg = self._parse_error_message(result["response_text"])
+                    self._set_status(f"Error: {error_msg}", "error")
+                    self.notify(f"Submission failed: {error_msg}", severity="error")
             elif event.state == WorkerState.ERROR:
-                self._set_status(f"Submission failed: {event.worker.error}", "error")
+                error_msg = str(event.worker.error)
+                self._set_status(f"Submission failed: {error_msg}", "error")
+                self.notify(f"Error: {error_msg}", severity="error")
 
     def submit_facts(self) -> None:
         """Submit facts to Foreman/Proxy."""
@@ -207,9 +157,9 @@ class DiscoveryScreen(Screen):
 
         self._set_status("Collecting and submitting facts...", "info")
         self.query_one("#loading", LoadingIndicator).display = True
-        self.run_worker(self._submit_facts_worker(), name="submit_facts")
+        self.run_worker(self._submit_facts_worker(), name="submit_facts", exit_on_error=False)
 
-    async def _submit_facts_worker(self) -> bool:
+    async def _submit_facts_worker(self) -> dict:
         """Worker to submit facts."""
         # Import here to avoid circular imports
         import sys
@@ -227,10 +177,14 @@ class DiscoveryScreen(Screen):
             verify=False
         )
 
-        if response.status_code not in (200, 201):
-            raise RuntimeError(f"Server returned {response.status_code}: {response.text}")
-
-        return True
+        # Return result dict instead of raising exception
+        # This allows the UI to handle errors gracefully
+        return {
+            "success": response.status_code in (200, 201),
+            "status_code": response.status_code,
+            "response_text": response.text,
+            "facts": facts
+        }
 
     def _set_status(self, message: str, status_type: str = "info") -> None:
         """Set status message."""
@@ -239,6 +193,28 @@ class DiscoveryScreen(Screen):
         status.remove_class("success", "error", "info")
         status.add_class(status_type)
 
-    def action_go_back(self) -> None:
-        """Go back to main menu."""
-        self.app.pop_screen()
+    def _parse_error_message(self, response_text: str) -> str:
+        """Parse error message from server response."""
+        try:
+            import json
+            data = json.loads(response_text)
+            if isinstance(data, dict):
+                # Try common error message fields
+                if "message" in data:
+                    return data["message"]
+                if "error" in data:
+                    if isinstance(data["error"], dict):
+                        return data["error"].get("message", str(data["error"]))
+                    return str(data["error"])
+                if "errors" in data:
+                    errors = data["errors"]
+                    if isinstance(errors, list):
+                        return "; ".join(str(e) for e in errors)
+                    return str(errors)
+            return response_text
+        except (json.JSONDecodeError, ValueError):
+            # If not JSON, return as-is (truncated if too long)
+            if len(response_text) > 200:
+                return response_text[:200] + "..."
+            return response_text
+

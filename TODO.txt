@@ -1,0 +1,11 @@
+- Logging
+- Testing
+- Documentation
+- Lint
+- css in separate files
+
+Bugs:
+- Can't override FDI_FOREMAN_URL in the TUI (always uses the value from ENV)
+- Submit facts button stuck after submitting invalid URL
+- Detect server should be "test connection" and just test the connection to the URL
+- Facter - send facts as they are collected, no transformations, no filtering
